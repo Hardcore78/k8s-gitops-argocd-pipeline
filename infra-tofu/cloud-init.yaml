@@ -1,0 +1,57 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - curl
+  - openssh-server
+  - git
+
+users:
+  - name: devops
+    groups: sudo
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: false
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+runcmd:
+  - systemctl enable --now ssh
+
+  # Installer k3s
+  - |
+    set -e
+    curl -sfL https://get.k3s.io | K3S_TOKEN=${k3s_token} sh -
+
+  # kubectl
+  - ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl
+  - chmod 644 /etc/rancher/k3s/k3s.yaml
+
+  # Attendre Kubernetes
+  - |
+    export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+    until kubectl get nodes; do sleep 5; done
+
+  # Installer Helm
+  - |
+    curl -sfL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+  # Installer Argo CD
+  - |
+    export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+    kubectl create namespace argocd || true
+    helm repo add argo https://argoproj.github.io/argo-helm
+    helm repo update
+    helm install argocd argo/argo-cd -n argocd --wait
+
+# Injecter le Secret GitLab pour Argo CD
+  - |
+    export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+
+    kubectl create secret generic gitlab-repo \
+      -n argocd \
+      --from-literal=url=https://gitlab.com/B2_LMB/ci-cd-m2.git \
+      --from-literal=username=git \
+      --from-literal=password=${gitlab_token} \
+      --dry-run=client -o yaml | kubectl apply -f -

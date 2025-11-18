@@ -1,0 +1,38 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - curl
+  - openssh-server
+
+users:
+  - name: devops
+    groups: sudo
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: false
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+runcmd:
+  - systemctl enable --now ssh
+
+  - |
+    bash -e -c "
+      echo 'Waiting for k3s server API...'
+      until curl -sk https://${server_ip}:6443/ping; do
+        sleep 5
+      done
+      echo 'k3s API is reachable'
+    "
+
+  # Join automatique (bash -c OBLIGATOIRE)
+  - |
+    bash -euxo pipefail -c "
+      curl -sfL https://get.k3s.io | \
+      INSTALL_K3S_EXEC='agent' \
+      K3S_URL='https://${server_ip}:6443' \
+      K3S_TOKEN='${k3s_token}' \
+      sh - "
+
