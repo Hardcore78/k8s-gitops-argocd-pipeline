@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: helloworld-group2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: hello
+            - name: POSTGRES_USER
+              value: hello
+            - name: POSTGRES_PASSWORD
+              value: hello
+          volumeMounts:
+            - name: init-db
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init-db
+          configMap:
+            name: postgres-init
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: helloworld-group2
+data:
+  init.sql: |
+    CREATE TABLE messages (
+      id SERIAL PRIMARY KEY,
+      content TEXT NOT NULL
+    );
+
+    INSERT INTO messages (content)
+    VALUES ('Hello World depuis PostgreSQL');
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: helloworld-group2
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432
