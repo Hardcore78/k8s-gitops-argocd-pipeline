@@ -1,0 +1,22 @@
+namespace: helloworld-group2
+
+images:
+  backend: registry.gitlab.com/b2_lmb/ci-cd-m2/backend-dev:latest
+  frontend: registry.gitlab.com/b2_lmb/ci-cd-m2/frontend-dev:latest
+
+backend:
+  port: 8000
+  nodePort: 30081
+
+frontend:
+  port: 80
+  nodePort: 30080
+
+postgres:
+  image: postgres:15
+  db: hello
+  user: hello
+  password: hello
+
+  storage: 1Gi
+  storageClass: local-path
